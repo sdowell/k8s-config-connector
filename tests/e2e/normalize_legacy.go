@@ -962,6 +962,7 @@ func LegacyNormalize(t *testing.T, h *create.Harness, project testgcp.GCPProject
 		got = fn(got)
 	}
 	normalizers := append([]func(string) string{IgnoreComments}, replaceNormalizers...)
+	normalizers = append(normalizers, fixtureCompatNormalizers(t.Name())...)
 	return got, normalizers
 
 }

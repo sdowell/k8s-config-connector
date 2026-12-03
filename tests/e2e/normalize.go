@@ -336,6 +336,9 @@ func buildKRMNormalizer(t *testing.T, u *unstructured.Unstructured, project test
 
 	// Specific to Secret Manager
 	visitor.replacePaths[".spec.expireTime"] = "2025-10-03T15:01:23Z"
+	if u.GetKind() == "SecretManagerSecret" {
+		visitor.replacePaths[".spec.rotation.nextRotationTime"] = "2025-10-03T15:01:23Z"
+	}
 
 	// Specific to MonitoringDashboard
 	visitor.stringTransforms = append(visitor.stringTransforms, func(path string, s string) string {
@@ -1580,6 +1583,8 @@ func normalizeHTTPResponses(t *testing.T, normalizer mockgcpregistry.Normalizer,
 	visitor.stringTransforms = append(visitor.stringTransforms, func(path string, s string) string {
 		re := regexp.MustCompile(`debian-11-bullseye-v\d{8}`)
 		s = re.ReplaceAllString(s, "debian-11-bullseye-v20231010")
+		reDeb12 := regexp.MustCompile(`debian-12-bookworm-v\d{8}`)
+		s = reDeb12.ReplaceAllString(s, "debian-12-bookworm-v20261023")
 		re2 := regexp.MustCompile(`built on \d{8}`)
 		s = re2.ReplaceAllString(s, "built on 20231010")
 		reRollout := regexp.MustCompile(`rollouts/rollout-\d{8}-\d{6}`)

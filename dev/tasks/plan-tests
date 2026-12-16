@@ -33,8 +33,9 @@ Rules that keep this safe:
     importing a changed package are tested too. The walk stops at aggregator
     packages (e.g. pkg/controller/direct/register) that import every service.
     If it reaches any other shared (non-service) package, the plan is "full".
-  * merge_group and push events, the "ci/full" label, too many affected
-    services, or any error all produce "full".
+  * merge_group (unless all changed files are under no-op paths) and push
+    events, the "ci/full" label, too many affected services, or any error all
+    produce "full".
 
 Outputs are written to $GITHUB_OUTPUT (and printed). Run with --help for the
 inputs, or locally: dev/tasks/plan-tests --base origin/master --head HEAD
@@ -74,7 +75,8 @@ FULL_LABEL = "ci/full"
 # If more services than this are affected, just run everything.
 MAX_SCOPED_SERVICES = 25
 
-# merge_group runs the full suite so nothing reaches master untested.
+# merge_group runs the full suite so nothing reaches master untested
+# (except when every changed file in the queue entry matches NOOP_PATH_RE).
 MERGE_GROUP_FULL = True
 
 # Directories under apis/ and pkg/controller/direct/ that are shared code, not
@@ -103,6 +105,7 @@ LEAF_TEST_PKGS = {"tests/apichecks", "hack"}
 APICHECKS_UNIT = "./tests/apichecks/..."
 FIXTURE_DATA_UNIT = [
     "./pkg/test/resourcefixture/...",
+    "./pkg/test/httplogreport/...",
     "./pkg/controller/kccmanager/...",
     "./hack/find-test-targets/...",
     APICHECKS_UNIT,
@@ -135,7 +138,7 @@ SAMPLE_SERVICES = [
 ]
 SCENARIO_SUITES = ["acquisition", "gkehubfeaturemembership", "powertool", "unclassified"]
 FULL_UNIT_SHARDS = ["1-of-4", "2-of-4", "3-of-4", "4-of-4"]
-FULL_FUZZ_SHARDS = ["1-of-8", "2-of-8", "3-of-8", "4-of-8", "5-of-8", "6-of-8", "7-of-8", "8-of-8"]
+FULL_FUZZ_SHARDS = ["1-of-4", "2-of-4", "3-of-4", "4-of-4"]
 
 GO_SCAN_ROOTS = ["apis", "pkg", "cmd", "tests", "hack", "scripts", "dev", "config", "tools"]
 
@@ -555,23 +558,22 @@ def best_effort_groups(changed):
 
 
 def make_plan(repo, changed, event, labels=()):
-    if event == "pull_request":
-        pass
-    elif event == "merge_group" and not MERGE_GROUP_FULL:
-        pass
-    else:
-        return full_plan(repo, f"event '{event}' runs the full suite", best_effort_groups(changed))
+    if event not in ("pull_request", "merge_group"):
+        return full_plan(repo, f"event '{event}' runs the full suite", best_effort_groups(changed or ()))
 
     if changed is None:
         return full_plan(repo, "changed files unknown")
     if FULL_LABEL in labels:
         return full_plan(repo, f"label {FULL_LABEL}", best_effort_groups(changed))
-
-    relevant = [p for p in changed if not NOOP_PATH_RE.match(p)]
     if not changed:
         return full_plan(repo, "no changed files detected")
+
+    relevant = [p for p in changed if not NOOP_PATH_RE.match(p)]
     if not relevant:
         return empty_plan("none", "all changes are under no-op paths")
+
+    if event == "merge_group" and MERGE_GROUP_FULL:
+        return full_plan(repo, f"event '{event}' runs the full suite", best_effort_groups(changed))
 
     fixture_services = set(repo.fixture_services())
     impact = Impact()

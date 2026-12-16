@@ -146,7 +146,7 @@ class PlanTestsTest(unittest.TestCase):
         self.assertEqual(plan["fuzz_services"], [])          # all fuzzers
         self.assertEqual(plan["unit_packages"], [])          # all packages
         self.assertEqual(len(plan["unit_shards"]), 4)
-        self.assertEqual(len(plan["fuzz_shards"]), 8)
+        self.assertEqual(len(plan["fuzz_shards"]), 4)
 
     # -- none / lint-only ---------------------------------------------------
 
@@ -185,6 +185,7 @@ class PlanTestsTest(unittest.TestCase):
         self.assertIn("./apis/vectorsearch/v1alpha1", plan["unit_packages"])
         self.assertIn(pt.APICHECKS_UNIT, plan["unit_packages"])
         self.assertIn("./pkg/test/resourcefixture/...", plan["unit_packages"])
+        self.assertIn("./pkg/test/httplogreport/...", plan["unit_packages"])
         self.assertEqual(plan["unit_shards"], ["1-of-1"])
 
     def test_cross_service_import_is_followed(self):
@@ -309,6 +310,15 @@ class PlanTestsTest(unittest.TestCase):
         self.assertIn("compute-1-of-4", rem_names)
         self.assertEqual(plan["samples"], ["all"])
         self.assertEqual(plan["scenarios"], ["all"])
+
+    def test_merge_group_noop_is_none(self):
+        plan = self.plan([".gemini/skills/x/SKILL.md", ".agents/graphs/g.yaml"], event="merge_group")
+        self.assertEqual(plan["scope"], "none")
+        self.assertFalse(plan["run_ci"])
+
+    def test_merge_group_mixed_noop_and_code_is_full(self):
+        plan = self.plan([".gemini/skills/x/SKILL.md", "pkg/controller/direct/vectorsearch/controller.go"], event="merge_group")
+        self.assertFull(plan, "merge_group")
 
     def test_full_plan_packs_fast_fixtures_and_isolates_slow(self):
         # Add an isolated slow service and verify packing covers every remaining service exactly once.

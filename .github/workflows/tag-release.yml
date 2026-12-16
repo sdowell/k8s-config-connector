@@ -19,6 +19,8 @@ on:
     branches:
       - master
       - 'release-*'
+    paths:
+      - 'version/VERSION'
 
 jobs:
   tag-release:
@@ -34,9 +36,16 @@ jobs:
       
       - name: "Check for version change"
         id: check_version
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
         run: |
-          # Compare the list of changed files between the last two commits
-          if git diff --name-only HEAD~1 HEAD | grep -q "version/VERSION"; then
+          if ! git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+            BASE_SHA="HEAD~1"
+          else
+            BASE_SHA="${BEFORE_SHA}"
+          fi
+          if git diff --name-only "${BASE_SHA}" "${AFTER_SHA}" | grep -qx "version/VERSION"; then
             echo "version_changed=true" >> $GITHUB_OUTPUT
           fi
       

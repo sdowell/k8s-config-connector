@@ -27,17 +27,22 @@ cd ${REPO_ROOT}
 
 SHARD_SPEC="${1:-${SHARD_SPEC:-}}"
 
+FUZZTIME_SECONDS=150
 if [[ "${SHARD_SPEC}" =~ ([0-9]+)-of-([0-9]+)$ ]]; then
   SHARD_NUM="${BASH_REMATCH[1]}"
   TOTAL_SHARDS="${BASH_REMATCH[2]}"
   export FUZZ_SHARD_INDEX=$((SHARD_NUM - 1))
   export FUZZ_TOTAL_SHARDS="${TOTAL_SHARDS}"
-  echo "Running fuzz-roundtrippers (shard ${SHARD_NUM} of ${TOTAL_SHARDS})..."
+  if (( TOTAL_SHARDS > 1 )); then
+    # Keep total fuzzing budget at 1200s across shards (scoped 1-of-1 stays at 150s).
+    FUZZTIME_SECONDS=$((1200 / TOTAL_SHARDS))
+  fi
+  echo "Running fuzz-roundtrippers (shard ${SHARD_NUM} of ${TOTAL_SHARDS}, fuzztime=${FUZZTIME_SECONDS}s)..."
 else
-  echo "Running fuzz-roundtrippers..."
+  echo "Running fuzz-roundtrippers (fuzztime=${FUZZTIME_SECONDS}s)..."
 fi
 
-go test -v ./pkg/fuzztesting/fuzztests/ -run=^FuzzAllMappers$ -fuzz=FuzzAllMappers -parallel 2 -fuzztime 150s # fuzz for 2.5 minutes per shard
+go test -v ./pkg/fuzztesting/fuzztests/ -run=^FuzzAllMappers$ -fuzz=FuzzAllMappers -parallel 2 -fuzztime "${FUZZTIME_SECONDS}s"
 
 # Please do not add more fuzzers here; register them so they are run with FuzzAllMappers (or a similar approach)
 
